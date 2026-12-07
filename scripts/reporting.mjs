@@ -60,3 +60,29 @@ export function parseGsc(report, dimensions) {
     return { ...parsed, ...Object.fromEntries(dimensions.map((name, i) => [name.toLowerCase(), row.keys[i]])) };
   });
 }
+
+export function previousCalendarMonths(asOf) {
+  const end = shiftDate(asOf.slice(0, 7) + "-01", -1);
+  const start = end.slice(0, 7) + "-01";
+  const previousEnd = shiftDate(start, -1);
+  return { start, end, previousStart: previousEnd.slice(0, 7) + "-01", previousEnd };
+}
+
+export function countActions(rows) {
+  const counts = { "Phone taps": 0, "Schedule clicks": 0, "Cherry clicks": 0, "Accepted forms in GA4": 0, "Acquisition leads in GA4": 0, "Cherry widget errors": 0 };
+  for (const row of rows) {
+    const method = row["customEvent:interaction_method"];
+    const action = row["customEvent:action"];
+    switch (row.eventName) {
+      case "contact_click": if (method === "phone") counts["Phone taps"] += row.eventCount; break;
+      case "schedule_click": counts["Schedule clicks"] += row.eventCount; break;
+      case "form_submission_accepted": counts["Accepted forms in GA4"] += row.eventCount; break;
+      case "generate_lead": counts["Acquisition leads in GA4"] += row.eventCount; break;
+      case "financing_engagement":
+        if (action === "widget_clicked" || action === "cta_clicked") counts["Cherry clicks"] += row.eventCount;
+        if (action === "widget_error") counts["Cherry widget errors"] += row.eventCount;
+        break;
+    }
+  }
+  return counts;
+}

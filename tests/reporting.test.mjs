@@ -27,3 +27,11 @@ test("gog's omitted zero clicks remain measured zeros, not missing source failur
   assert.equal(rows[0].ctr, 0);
   assert.throws(() => parseGsc({}, []));
 });
+
+test('calendar month comparisons cross January and exclude passive financing events', async () => {
+  const { previousCalendarMonths, countActions } = await import('../scripts/reporting.mjs');
+  assert.deepEqual(previousCalendarMonths('2027-01-08'), { start: '2026-12-01', end: '2026-12-31', previousStart: '2026-11-01', previousEnd: '2026-11-30' });
+  const result = countActions(['section_viewed','widget_ready','widget_error','cta_clicked','widget_clicked'].map(action => ({ eventName: 'financing_engagement', 'customEvent:action': action, eventCount: 1 })));
+  assert.equal(result['Cherry clicks'], 2);
+  assert.equal(result['Cherry widget errors'], 1);
+});

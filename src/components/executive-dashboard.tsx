@@ -140,6 +140,19 @@ export function ExecutiveDashboard({ snapshot }: ExecutiveDashboardProps) {
             <p className="mt-2">GA4: {snapshot.source.ga4Name}. Search Console: {snapshot.source.gscSite}. Website updates reflect repository commits, not a guarantee that each change is deployed.</p>
           </details>
         </section>
+        {snapshot.organicCoverage && <section className="rounded-md border border-slate-200 bg-white p-4" aria-label="Organic search coverage">
+          <h2 className="font-semibold">U.S. organic search coverage</h2>
+          <p className="mb-3 text-sm text-slate-600">{snapshot.organicCoverage.start} through {snapshot.organicCoverage.end}. Compare finalized Google Search clicks with GA4 Google organic landing sessions. Consent, early exits and differences between the two systems can affect the counts.</p>
+          {snapshot.organicCoverage.pages.map(page => <details key={page.page} className="border-t py-2 text-sm"><summary className="cursor-pointer break-words">{page.page} · {page.clicks} clicks · {page.sessions} sessions</summary>
+            <table className="mt-2 w-full text-left"><thead><tr>{["Pacific date", "Device", "Search clicks", "GA4 sessions"].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
+              <tbody>{page.rows.map(row => <tr key={row.date + row.device}><td>{row.date}</td><td>{row.device}</td><td>{row.clicks}</td><td>{row.sessions}</td></tr>)}</tbody></table></details>)}
+        </section>}
+        {snapshot.monthlyActions && <section aria-label="Monthly website actions" className="rounded-md border border-slate-200 bg-white p-4">
+          <h2 className="font-semibold">Monthly website actions</h2>
+          <p className="mb-3 text-sm text-slate-600">GA4 events for the last two complete Pacific calendar months. The practice confirms bookings and attendance in its private records.</p>
+          <table className="w-full text-left text-sm"><thead><tr><th scope="col">Action</th><th scope="col">{snapshot.monthlyActions.start.slice(0, 7)}</th><th scope="col">{snapshot.monthlyActions.previousStart.slice(0, 7)}</th></tr></thead>
+            <tbody>{snapshot.monthlyActions.rows.map(row => <tr key={row.label} className="border-t"><th scope="row" className="py-1 font-normal">{row.label}</th><td>{row.current}</td><td>{row.previous}</td></tr>)}</tbody></table>
+        </section>}
         {snapshot.campaignStatus ? <section aria-label="Paid campaign status" className="rounded-md border border-teal-200 bg-teal-50 px-4 py-4 text-sm leading-6 text-slate-700">
           <h2 className="font-semibold text-slate-950">ChatGPT veneer campaign</h2>
           <p>{snapshot.campaignStatus.chatgpt} · verified {pacificDate(snapshot.campaignStatus.verifiedAt)}.</p>
