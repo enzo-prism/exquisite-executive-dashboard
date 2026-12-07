@@ -91,6 +91,8 @@ export type DashboardWindow = {
 
 export type DashboardSnapshot = {
   generatedAt: string;
+  organicCoverage?: { start: string; end: string; pages: { page: string; clicks: number; sessions: number; rows: { date: string; device: string; clicks: number; sessions: number }[] }[] };
+  monthlyActions?: { start: string; end: string; previousStart: string; previousEnd: string; rows: { label: string; current: number; previous: number }[] };
   campaignStatus?: {
     verifiedAt: string;
     chatgpt: string;

@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { calendarDate, shiftDate, rangeFor, parseGa, trendRows, cleanPath, parseGsc, TIME_ZONE } from "./reporting.mjs";
+import { calendarDate, previousCalendarMonths, countActions, shiftDate, rangeFor, parseGa, trendRows, cleanPath, parseGsc, TIME_ZONE } from "./reporting.mjs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -48,7 +48,7 @@ function gaReport({ from, to, metrics, dimensions, max = "250000" }) {
 
 const qualityWarnings = new Set();
 
-function gscQuery({ from, to, dimensions, max = "25000" }) {
+function gscQuery({ from, to, dimensions, max = "25000", filters = [] }) {
   return runJson(gogcli, [
     "searchconsole",
     "query",
@@ -59,7 +59,8 @@ function gscQuery({ from, to, dimensions, max = "25000" }) {
     `--to=${to}`,
     `--dimensions=${dimensions.join(",")}`,
     "--data-state=FINAL",
-    `--aggregation=${dimensions.includes("PAGE") ? "BY_PAGE" : "BY_PROPERTY"}`,
+    ...filters.flatMap(filter => ["--filter", filter]),
+    `--aggregation=${(dimensions.includes("PAGE") || filters.some(filter => filter.startsWith("page:"))) ? "BY_PAGE" : "BY_PROPERTY"}`,
     "--readonly",
     `--max=${max}`,
     "--json",
@@ -314,7 +315,38 @@ const windows = Object.fromEntries(
 );
 const defaultRange = rangeFor(30, endDate);
 
+const months = previousCalendarMonths(calendarDate(today));
+const readActions = (from, to) => countActions(gaReport({ from, to,
+  dimensions: ["eventName", "customEvent:interaction_method", "customEvent:action"], metrics: ["eventCount"] }));
+const currentActions = readActions(months.start, months.end);
+const previousActions = readActions(months.previousStart, months.previousEnd);
+const coverageStart = shiftDate(searchEnd, -27);
+const focusPages = ["/", "/veneers/best-toothpaste-for-porcelain-veneers/", "/veneers/front-teeth-veneers-los-angeles/"];
+const organicRows = gaReport({ from: coverageStart, to: searchEnd,
+  dimensions: ["date", "countryId", "sessionSourceMedium", "landingPage", "deviceCategory"], metrics: ["sessions"] })
+  .filter(row => row.countryId === "US" && row.sessionSourceMedium === "google / organic");
+const coverage = focusPages.map(page => {
+  const days = new Map();
+  const dayDevice = (date, device) => {
+    const key = date + "|" + device;
+    const row = days.get(key) ?? { date, device, clicks: 0, sessions: 0 };
+    days.set(key, row);
+    return row;
+  };
+  const dims = ["DATE", "DEVICE"];
+  const search = parseGsc(gscQuery({ from: coverageStart, to: searchEnd, dimensions: dims,
+    filters: ["country:equals:usa", "page:equals:https://exquisitedentistryla.com" + page] }), dims);
+  for (const row of search) dayDevice(row.date, row.device.toLowerCase()).clicks += row.clicks;
+  for (const row of organicRows) {
+    if (row.landingPage.replace(/\/+$/, "") !== page.replace(/\/+$/, "")) continue;
+    const date = row.date.replace(/^(\d{4})(\d{2})(\d{2})$/, "$1-$2-$3");
+    dayDevice(date, row.deviceCategory.toLowerCase()).sessions += row.sessions;
+  }
+  const rows = [...days.values()].filter(r => r.clicks || r.sessions).sort((a, b) => a.date.localeCompare(b.date) || a.device.localeCompare(b.device));
+  return { page, clicks: sum(rows, "clicks"), sessions: sum(rows, "sessions"), rows };
+});
 const snapshot = {
+  organicCoverage: { start: coverageStart, end: searchEnd, pages: coverage },  monthlyActions: { ...months, rows: Object.entries(currentActions).map(([label, current]) => ({ label, current, previous: previousActions[label] })) },
   generatedAt: new Date().toISOString(),
   campaignStatus: JSON.parse(readFileSync(path.join(root, "src/data/campaign-status.json"), "utf8")),
   source: {
